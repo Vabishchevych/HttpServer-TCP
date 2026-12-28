@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Net;
+using System.Net.Mime;
 using System.Net.Sockets;
 using System.Text;
 
@@ -7,6 +8,9 @@ namespace HttpServer;
 
 class HttpServer
 {
+
+    static int num = 0;
+
     static async Task Main()
     {
         int port = 8080;
@@ -46,24 +50,54 @@ class HttpServer
                 string path = parts.Length > 1 ? parts[1] : "";
 
                 string statusLine = "";
-                string body = "";
+                string contentType = "";
+                string location = "";
+
+                byte[] bodyBytes = [];
 
                 if(method == "GET" && path == "/")
                 {
                     statusLine = "HTTP/1.1 200 OK";
-                    body = "<!DOCTYPE html><html lang=\"uk\"><head><meta charset=\"UTF-8\"><title>Тест</title></head><body><button onclick=\"alert('OK')\">Кнопка</button> <input type=\"text\" placeholder=\"Текст\"> <input type=\"range\" min=\"0\" max=\"100\" value=\"50\"> <input type=\"checkbox\" checked> <input type=\"radio\" name=\"r\" checked> <input type=\"radio\" name=\"r\"> <input type=\"color\" value=\"#0088cc\"> <select><option>Варіант 1</option><option>Варіант 2</option></select> <progress value=\"70\" max=\"100\"></progress></body></html>";
+                    contentType = "Content-Type: text/html; charset=utf-8";
+                    bodyBytes = await File.ReadAllBytesAsync("public/index.html");
                 } else if(method == "GET" && path == "/f")
                 {
                     statusLine = "HTTP/1.1 200 OK";
-                    body = "FFFFFFFFFFFFFFFFFFFFFFF";
-                } else
+                    contentType = "Content-Type: text/plain; charset=utf-8";
+                    bodyBytes = Encoding.UTF8.GetBytes("FFFFFFFFFFFFFFFFFFFFFFF");
+                } else if(method == "GET" && (path == "/favicon.ico" || path == "/img/logo.png"))
+                {
+                    statusLine = "HTTP/1.1 200 OK";
+                    contentType = "Content-Type: image/png";
+                    bodyBytes = await File.ReadAllBytesAsync("public/img/logo.png");
+                } else if(method == "GET" && path == "/style.css")
+                {
+                    statusLine = "HTTP/1.1 200 OK";
+                    contentType = "Content-Type: text/css";
+                    bodyBytes = await File.ReadAllBytesAsync("public/style.css");
+                }
+                else if(method == "POST" && path == "/number")
+                {
+                    num++;
+                    statusLine = "HTTP/1.1 303 See Other";
+                    location = "Location: /number";
+                } else if(method == "GET" && path == "/number")
+                {
+                    statusLine = "HTTP/1.1 200 OK";
+                    contentType = "Content-Type: text/plain; charset=utf-8";
+                    bodyBytes = Encoding.UTF8.GetBytes($"{num}");
+                }
+                else
                 {
                     statusLine = "HTTP/1.1 404 Not Found";
-                    body = "404 Not Found";
+                    contentType = "Content-Type: text/plain; charset=utf-8";
+                    bodyBytes = Encoding.UTF8.GetBytes("404 Not Found");
                 }
-
-                byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
-                string headers = $"{statusLine}\r\n" + "Content-Type: text/html; charset=utf-8\r\n" + $"Content-Length: {bodyBytes.Length}\r\n" + "\r\n";
+                
+                string headers = $"{statusLine}\r\n" + 
+                                (contentType != "" ? $"{contentType}\r\n" : "") + 
+                                (location != "" ? $"{location}\r\n" : "") +
+                                $"Content-Length: {bodyBytes.Length}\r\n" + "\r\n";
                 byte[] headerBytes = Encoding.UTF8.GetBytes(headers);
 
                 await stream.WriteAsync(headerBytes, 0, headerBytes.Length);
